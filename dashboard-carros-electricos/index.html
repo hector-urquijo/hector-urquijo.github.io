@@ -56,7 +56,10 @@ th:first-child,td:first-child{text-align:left}
 details summary{cursor:pointer;color:var(--t2);font-size:13px;margin-top:10px}
 a{color:var(--s1)}
 #tip{position:fixed;pointer-events:none;background:var(--t1);color:var(--bg);padding:6px 10px;border-radius:8px;font-size:12.5px;line-height:1.35;opacity:0;transition:opacity .08s;z-index:9;max-width:240px}
-.bar{cursor:default}
+.bar{cursor:pointer;outline:none}
+.bar:focus-visible{stroke:var(--t1);stroke-width:2}
+.detail{margin-top:10px;font-size:13.5px;border-left:3px solid var(--s2);padding-left:10px;min-height:3.4em}
+.detail span{color:var(--t2);font-size:12.5px}
 .bar:hover{opacity:.82}
 .profile{display:flex;align-items:center;gap:18px;flex-wrap:wrap;background:linear-gradient(135deg,#0b2545,#1d5fb4 70%,#2a78d6);color:#fff;border-radius:16px;padding:20px 24px;margin-bottom:24px;box-shadow:0 6px 24px rgba(29,95,180,.25)}
 .avatar{width:68px;height:68px;flex:none;border-radius:50%;background:#fff;color:#0b2545;display:grid;place-items:center;font-weight:800;font-size:26px;letter-spacing:-.02em;box-shadow:0 0 0 4px rgba(255,255,255,.28)}
@@ -112,8 +115,10 @@ a{color:var(--s1)}
 <div class="grid2">
   <div class="card">
     <p class="ct">Vehículos eléctricos registrados por año</p>
-    <p class="cs">2026 ya concentra más de la mitad de todo lo registrado desde 2016.</p>
+    <p class="cs">2026 ya concentra más de la mitad de todo lo registrado desde 2016. Filtra el periodo y toca un año para ver su detalle.</p>
+    <div class="presets" id="range" style="margin:0 0 8px"></div>
     <svg id="c1" viewBox="0 0 520 260" role="img" aria-label="Barras de registros anuales de vehículos eléctricos 2016 a 2026"></svg>
+    <div class="detail" id="detail" aria-live="polite"></div>
   </div>
   <div class="card">
     <p class="ct">Consumo diario por unidad (kWh/día)</p>
@@ -223,42 +228,59 @@ const DEM_NAC=92886, GAP=92886-85678;               // GWh/año (Valora Analitik
 const HOG_URB=(160+300)/2/30, HOG_RUR=(80+150)/2/30;
 const PERFILES=[['Particular urbano',6],['Particular intensivo',10.8],['Flota comercial',24]];
 const tip=document.getElementById('tip');
+function showTip(e,ev){tip.innerHTML=e.dataset.tip;tip.style.opacity=1;
+  tip.style.left=Math.max(8,Math.min(ev.clientX+14,innerWidth-250))+'px';tip.style.top=(ev.clientY+16)+'px';}
 function bindTips(root){
   root.querySelectorAll('[data-tip]').forEach(e=>{
-    e.addEventListener('mousemove',ev=>{tip.innerHTML=e.dataset.tip;tip.style.opacity=1;
-      tip.style.left=Math.min(ev.clientX+14,innerWidth-250)+'px';tip.style.top=(ev.clientY+14)+'px';});
-    e.addEventListener('mouseleave',()=>tip.style.opacity=0);
+    e.setAttribute('tabindex','0');
+    e.addEventListener('pointerenter',ev=>showTip(e,ev));
+    e.addEventListener('pointermove',ev=>showTip(e,ev));
+    e.addEventListener('pointerleave',ev=>{if(ev.pointerType==='mouse')tip.style.opacity=0;});
+    e.addEventListener('focus',()=>{const r=e.getBoundingClientRect();showTip(e,{clientX:r.left+r.width/2,clientY:r.top-8});});
+    e.addEventListener('blur',()=>tip.style.opacity=0);
+    if(e.dataset.year)e.addEventListener('click',()=>selectYear(+e.dataset.year));
   });
 }
+document.addEventListener('pointerdown',ev=>{if(!(ev.target.closest&&ev.target.closest('[data-tip]')))tip.style.opacity=0;});
 const svgNS='http://www.w3.org/2000/svg';
 const hatch=id=>`<defs><pattern id="${id}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="none"/><rect width="2.5" height="6" fill="var(--s1)"/></pattern></defs>`;
 
 /* KPIs */
 function kpis(){
-  const dia=TOTAL*0.775*13.6/1000; // MWh/día
+  const dia=TOTAL*st.a/100*st.k/1000; // MWh/día
   const anual=dia*365/1000;        // GWh
   const k=[
     [fmt(TOTAL),'eléctricos registrados 2016-2026','Archivo RUNT; 2026 = '+fmt(D[10][1]/TOTAL*100,0)+' % del total'],
     ['×'+fmt(D[10][1]/D[6][1],1),'registros 2026 vs 2022','De 3.278 a 44.387 en cuatro años'],
-    [fmt(dia,0)+' MWh/día','demanda estimada del parque rodando','77,5 % del parque × 13,6 kWh (supuesto del archivo)'],
+    [fmt(dia,0)+' MWh/día','demanda estimada del parque rodando',fmt(st.a,1)+' % del parque × '+fmt(st.k,1)+' kWh (ajustable en el simulador)'],
     [fmt(anual/DEM_NAC*100,2)+' %','de la demanda nacional anual','≈ '+fmt(anual/GAP*100,1)+' % de la brecha de energía firme']
   ];
   document.getElementById('kpis').innerHTML=k.map(x=>`<div class="card kpi"><div class="n">${x[0]}</div><div class="l">${x[1]}</div><div class="s">${x[2]}</div></div>`).join('');
 }
 
-/* Chart 1: registros por año */
+/* Chart 1: registros por año (filtro de periodo + año seleccionable) */
+const c1={from:2016,sel:2026};
 function chart1(){
-  const W=520,H=260,m={l:44,r:8,t:14,b:26},iw=W-m.l-m.r,ih=H-m.t-m.b,max=50000;
-  const bw=iw/D.length;let s='';
-  [0,10000,20000,30000,40000,50000].forEach(v=>{const y=m.t+ih-v/max*ih;
-    s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y}" y2="${y}" stroke="${css('--grid')}"/><text x="${m.l-6}" y="${y+4}" text-anchor="end">${v/1000}k</text>`;});
-  D.forEach((r,i)=>{const h=r[1]/max*ih,x=m.l+i*bw+4,y=m.t+ih-h;
-    const g=i? (r[1]/D[i-1][1]-1)*100:null;
-    const t=`<b>${r[0]}</b><br>${fmt(r[1])} registros`+(g!==null?`<br>${g>=0?'+':''}${fmt(g,0)} % vs año anterior`:'');
-    s+=`<path class="bar" data-tip="${t}" d="M${x},${y+h}V${y+4}Q${x},${y} ${x+4},${y}H${x+bw-12}Q${x+bw-8},${y} ${x+bw-8},${y+4}V${y+h}Z" fill="var(--s1)"/>`;
-    s+=`<text x="${x+(bw-8)/2}" y="${H-8}" text-anchor="middle">${String(r[0]).slice(2)}</text>`;
-    if([2024,2025,2026].includes(r[0])) s+=`<text x="${x+(bw-8)/2}" y="${y-5}" text-anchor="middle" style="fill:var(--t1);font-weight:600">${fmt(r[1])}</text>`;});
+  const R=D.filter(r=>r[0]>=c1.from);
+  const W=520,H=260,m={l:44,r:8,t:18,b:26},iw=W-m.l-m.r,ih=H-m.t-m.b;
+  const mx=Math.max(...R.map(r=>r[1]));
+  const step=[1000,2000,5000,10000,20000].find(q=>mx/q<=5)||20000,top=Math.ceil(mx/step)*step;
+  const bw=iw/R.length;let s='';
+  for(let v=0;v<=top;v+=step){const y=m.t+ih-v/top*ih;
+    s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y}" y2="${y}" stroke="${css('--grid')}"/><text x="${m.l-6}" y="${y+4}" text-anchor="end">${v>=1000?v/1000+'k':v}</text>`;}
+  R.forEach((r,i)=>{const gap=R.length>6?4:12,h=r[1]/top*ih,x=m.l+i*bw+gap/2,w=bw-gap,y=m.t+ih-h,k=Math.min(4,w/2);
+    const j=D.findIndex(q=>q[0]===r[0]),g=j?(r[1]/D[j-1][1]-1)*100:null,sel=r[0]===c1.sel;
+    const t=`<b>${r[0]}</b><br>${fmt(r[1])} registros`+(g!==null?`<br>${g>=0?'+':''}${fmt(g,0)} % vs año anterior`:'')+`<br><i>Toca para ver el detalle</i>`;
+    s+=`<path class="bar" data-tip="${t}" data-year="${r[0]}" role="button" aria-label="Año ${r[0]}: ${fmt(r[1])} registros" d="M${x},${y+h}V${y+k}Q${x},${y} ${x+k},${y}H${x+w-k}Q${x+w},${y} ${x+w},${y+k}V${y+h}Z" fill="${sel?'var(--s2)':'var(--s1)'}"/>`;
+    s+=`<text x="${x+w/2}" y="${H-8}" text-anchor="middle" style="${sel?'fill:var(--t1);font-weight:700':''}">${R.length>8?String(r[0]).slice(2):r[0]}</text>`;
+    if(sel||R.length<=6) s+=`<text x="${x+w/2}" y="${y-5}" text-anchor="middle" style="fill:var(--t1);font-weight:600">${fmt(r[1])}</text>`;});
   const el=document.getElementById('c1');el.innerHTML=s;bindTips(el);
+}
+function selectYear(y){c1.sel=y;chart1();detail();}
+function detail(){
+  const i=D.findIndex(r=>r[0]===c1.sel),r=D[i],prev=i?D[i-1][1]:null;
+  const acum=D.slice(0,i+1).reduce((a,x)=>a+x[1],0),mwh=r[1]*st.a/100*st.k/1000;
+  document.getElementById('detail').innerHTML=`<b>${r[0]}</b> · ${fmt(r[1])} registros`+(prev?` · ${r[1]>=prev?'+':''}${fmt((r[1]/prev-1)*100,0)} % vs ${r[0]-1}`:'')+` · ${fmt(r[1]/TOTAL*100,1)} % del total<br><span>Parque acumulado: ${fmt(acum)}. Los registros de ese año suman ≈ ${fmt(mwh,0)} MWh/día de demanda (con los supuestos del simulador).</span>`;
 }
 
 /* Chart 3: consumo diario hogar vs EV */
@@ -280,7 +302,7 @@ function sim(){
   const years=[2026,2027,2028,2029,2030];let fleet=TOTAL,reg=D[10][1];const f=[{y:2026,v:TOTAL,obs:true}];
   for(let y=2027;y<=2030;y++){reg=reg*(1+st.g/100);fleet+=reg;f.push({y,v:fleet,obs:false});}
   const el=document.getElementById('c2');
-  const W=1000,H=250,m={l:60,r:10,t:16,b:26},iw=W-m.l-m.r,ih=H-m.t-m.b;
+  const mob=innerWidth<640,W=mob?520:1000,H=mob?300:250,m={l:mob?44:60,r:10,t:22,b:26},iw=W-m.l-m.r,ih=H-m.t-m.b;el.setAttribute('viewBox',`0 0 ${W} ${H}`);
   const max=Math.max(f[4].v,120000)*1.12,bw=iw/f.length;
   let s=hatch('hx');
   for(let i=0;i<=4;i++){const v=max*i/4,y=m.t+ih-v/max*ih;
@@ -307,12 +329,17 @@ function sim(){
   document.getElementById('oA').textContent=fmt(st.a,1)+' %';
   document.getElementById('oK').textContent=fmt(st.k,1)+' kWh';
   document.getElementById('oS').textContent=st.s+' %';
+  kpis();detail();
 }
 ['g','a','k','s'].forEach(id=>document.getElementById(id).addEventListener('input',e=>{st[id]=+e.target.value;markPreset();sim();}));
 const pre=[['Promedio del archivo',13.6],['Particular urbano',6],['Particular intensivo',10.8],['Flota',24]];
 const pr=document.getElementById('presets');
 pre.forEach(p=>{const b=document.createElement('button');b.type='button';b.textContent=p[0]+' ('+fmt(p[1],1)+')';b.dataset.v=p[1];
   b.onclick=()=>{st.k=p[1];document.getElementById('k').value=p[1];markPreset();sim();};pr.appendChild(b);});
+const rg=document.getElementById('range');
+[['2016-2026',2016],['2022-2026',2022],['2024-2026',2024]].forEach(p=>{const b=document.createElement('button');b.type='button';b.textContent=p[0];b.dataset.v=p[1];
+  b.onclick=()=>{c1.from=p[1];if(c1.sel<c1.from)c1.sel=2026;chart1();markRange();detail();};rg.appendChild(b);});
+function markRange(){rg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.v===c1.from));}
 function markPreset(){pr.querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.v===st.k));}
 
 /* Table */
@@ -320,11 +347,12 @@ document.getElementById('tbl').innerHTML='<tr><th>Año</th><th>Registros</th><th
   D.map((r,i)=>`<tr><td>${r[0]}</td><td>${fmt(r[1])}</td><td>${i?fmt((r[1]/D[i-1][1]-1)*100,0)+' %':'-'}</td></tr>`).join('')+
   `<tr><td><b>Total</b></td><td><b>${fmt(TOTAL)}</b></td><td></td></tr>`;
 
-function drawAll(){kpis();chart1();chart3();sim();markPreset();}
+function drawAll(){kpis();chart1();chart3();sim();markPreset();markRange();}
 document.getElementById('theme').onclick=()=>{
   const r=document.documentElement,dark=(r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme:dark)').matches);
   r.dataset.theme=dark?'light':'dark';drawAll();};
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change',drawAll);
+let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{sim();},150);});
 drawAll();
 </script>
 </body>
