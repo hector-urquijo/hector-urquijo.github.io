@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Autoridades indígenas | Héctor Urquijo</title>
+<style>
+:root{color-scheme:light dark} body{font:16px/1.5 system-ui,sans-serif;max-width:760px;margin:0 auto;padding:32px 16px}
+table{width:100%;border-collapse:collapse} th,td{padding:8px;border-bottom:1px solid #8886;text-align:right}
+th:first-child,td:first-child{text-align:left} input{width:100%;box-sizing:border-box;padding:10px;font:inherit;margin:12px 0}
+</style></head><body>
+<p><a href="./">← Inicio</a></p>
+<h1>Autoridades y comunidades indígenas</h1>
+<p>Resumen informativo por departamento: <strong>2188</strong> comunidades en <strong>31</strong> departamentos, con autoridades registradas en el archivo de 2021 del proyecto. No es una fuente oficial ni se actualiza automáticamente.</p>
+<p>Por protección de datos personales, no se publican nombres ni números de identificación.</p>
+<input id="q" type="search" placeholder="Buscar departamento" aria-label="Buscar departamento">
+<table><thead><tr><th>Departamento</th><th>Comunidades</th><th>Resguardos</th></tr></thead><tbody>
+<tr><td>Amazonas</td><td>70</td><td>23</td></tr>
+<tr><td>Antioquia</td><td>29</td><td>28</td></tr>
+<tr><td>Arauca</td><td>10</td><td>7</td></tr>
+<tr><td>Atlantico</td><td>12</td><td>1</td></tr>
+<tr><td>Bogota, D.C.</td><td>7</td><td>1</td></tr>
+<tr><td>Bolivar</td><td>5</td><td>1</td></tr>
+<tr><td>Boyaca</td><td>2</td><td>1</td></tr>
+<tr><td>Caldas</td><td>6</td><td>6</td></tr>
+<tr><td>Caqueta</td><td>18</td><td>32</td></tr>
+<tr><td>Casanare</td><td>3</td><td>10</td></tr>
+<tr><td>Cauca</td><td>55</td><td>100</td></tr>
+<tr><td>Cesar</td><td>2</td><td>7</td></tr>
+<tr><td>Choco</td><td>102</td><td>67</td></tr>
+<tr><td>Cordoba</td><td>256</td><td>5</td></tr>
+<tr><td>Cundinamarca</td><td>3</td><td>4</td></tr>
+<tr><td>Guainia</td><td>29</td><td>13</td></tr>
+<tr><td>Guaviare</td><td>5</td><td>8</td></tr>
+<tr><td>Huila</td><td>8</td><td>22</td></tr>
+<tr><td>La Guajira</td><td>1172</td><td>27</td></tr>
+<tr><td>Magdalena</td><td>4</td><td>4</td></tr>
+<tr><td>Meta</td><td>7</td><td>26</td></tr>
+<tr><td>Nariño</td><td>19</td><td>65</td></tr>
+<tr><td>Norte De Santander</td><td>1</td><td>1</td></tr>
+<tr><td>Putumayo</td><td>100</td><td>66</td></tr>
+<tr><td>Quindio</td><td>2</td><td>3</td></tr>
+<tr><td>Risaralda</td><td>7</td><td>8</td></tr>
+<tr><td>Sucre</td><td>106</td><td>2</td></tr>
+<tr><td>Tolima</td><td>82</td><td>83</td></tr>
+<tr><td>Valle Del Cauca</td><td>25</td><td>28</td></tr>
+<tr><td>Vaupes</td><td>24</td><td>1</td></tr>
+<tr><td>Vichada</td><td>17</td><td>31</td></tr>
+</tbody></table>
+<script>
+const limpiar = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+document.getElementById("q").addEventListener("input", e => {
+  for (const f of document.querySelectorAll("tbody tr"))
+    f.hidden = !limpiar(f.cells[0].textContent).includes(limpiar(e.target.value));
+});
+</script>
+</body></html>
