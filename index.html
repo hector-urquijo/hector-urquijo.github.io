@@ -24,7 +24,7 @@
 <main>
   <h1 id="titulo">Héctor Urquijo Roncancio</h1>
   <p><a id="perfil" href="https://github.com/hector-urquijo">Ver mi perfil en GitHub</a></p>
-  <p><a href="cv/">Hoja de vida</a> · <a href="censos.html">Censos y autoridades indígenas</a> · <a href="dashboard-carros-electricos/">Dashboard de carros eléctricos</a></p>
+  <p><a href="cv/">Hoja de vida</a> · <a href="https://webhectorurquijo.shinyapps.io/Covid_Vacunacion/">Vacunación COVID-19</a> · <a href="dashboard-carros-electricos/">Dashboard de carros eléctricos</a></p>
   <h2>Repositorios publicados</h2>
   <p id="estado">Cargando repositorios…</p>
   <div id="lista"></div>
@@ -60,7 +60,7 @@
       if (datos.length < 100) break;
     }
 
-    const propios = repos.filter(r => !r.fork && r.name.toLowerCase() !== host.toLowerCase());
+    const propios = repos.filter(r => !r.fork && r.name.toLowerCase() !== host.toLowerCase() && r.name !== "Vacunacion-covid");
     estado.textContent = propios.length ? "" : "Aún no hay repositorios públicos.";
 
     for (const repo of propios) {
