@@ -5,6 +5,8 @@ navbar:
   left:
     - text: "Inicio"
       href: index.html
+    - text: "Censos"
+      href: censos.html
     - text: "Censo 2024"
       href: about.html
     - text: "Autoridades Indigenas en SIIC Vigentes"  
